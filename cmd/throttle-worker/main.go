@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 )
 
 type request struct {
@@ -44,7 +45,8 @@ func main() {
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 0, 64*1024), 8<<20)
 	for in.Scan() {
-		line := in.Bytes()
+		// Copy scanner bytes: host replies use json.RawMessage that must outlive the next Scan.
+		line := append([]byte(nil), in.Bytes()...)
 		if len(line) == 0 {
 			continue
 		}
@@ -86,81 +88,86 @@ func main() {
 		if err := json.Unmarshal(line, &req); err != nil {
 			continue
 		}
-		switch req.Method {
-		case "fleet.handshake", "fleet.ping", "ext.activate", "ext.deactivate", "ext.health", "ext.upgrade":
-			reply(req.ID, map[string]any{"ok": true})
-		case "fleet.shutdown":
-			reply(req.ID, map[string]any{"ok": true})
+		// Handle off the read loop so hostCall replies can be scanned.
+		go handleRequest(req)
+	}
+}
+
+func handleRequest(req request) {
+	switch req.Method {
+	case "fleet.handshake", "fleet.ping", "ext.activate", "ext.deactivate", "ext.health", "ext.upgrade":
+		reply(req.ID, map[string]any{"ok": true})
+	case "fleet.shutdown":
+		reply(req.ID, map[string]any{"ok": true})
+		os.Exit(0)
+	case "ext.throttle.get":
+		cfg, err := loadConfig()
+		if err != nil {
+			replyErr(req.ID, err.Error())
 			return
-		case "ext.throttle.get":
-			cfg, err := loadConfig()
-			if err != nil {
-				replyErr(req.ID, err.Error())
-				continue
-			}
-			reply(req.ID, cfg)
-		case "ext.throttle.save":
-			var cfg config
-			if err := json.Unmarshal(req.Params, &cfg); err != nil {
-				replyErr(req.ID, "invalid config")
-				continue
-			}
-			if err := validateConfig(cfg); err != nil {
-				replyErr(req.ID, err.Error())
-				continue
-			}
-			if err := saveConfig(&cfg); err != nil {
-				replyErr(req.ID, err.Error())
-				continue
-			}
-			reply(req.ID, cfg)
-		case "ext.throttle.sync":
-			res, err := syncProfiles()
-			if err != nil {
-				replyErr(req.ID, err.Error())
-				continue
-			}
-			reply(req.ID, res)
-		case "ext.throttle.apply":
-			var p struct {
-				Name   string   `json:"name"`
-				Hashes []string `json:"hashes"`
-			}
-			if err := json.Unmarshal(req.Params, &p); err != nil {
-				replyErr(req.ID, "invalid params")
-				continue
-			}
-			res, err := applyProfile(p.Name, p.Hashes)
-			if err != nil {
-				replyErr(req.ID, err.Error())
-				continue
-			}
-			reply(req.ID, res)
-		case "ext.throttle.global.get":
-			raw, err := hostCall("fleet.throttle.get", map[string]any{})
-			if err != nil {
-				replyErr(req.ID, err.Error())
-				continue
-			}
-			reply(req.ID, json.RawMessage(raw))
-		case "ext.throttle.global.set":
-			var p struct {
-				DownRate int64 `json:"downRate"`
-				UpRate   int64 `json:"upRate"`
-			}
-			if err := json.Unmarshal(req.Params, &p); err != nil {
-				replyErr(req.ID, "invalid params")
-				continue
-			}
-			raw, err := hostCall("fleet.throttle.set", map[string]any{"downRate": p.DownRate, "upRate": p.UpRate})
-			if err != nil {
-				replyErr(req.ID, err.Error())
-				continue
-			}
-			reply(req.ID, json.RawMessage(raw))
-		default:
-			replyErr(req.ID, fmt.Sprintf("method not found: %s", req.Method))
 		}
+		reply(req.ID, cfg)
+	case "ext.throttle.save":
+		var cfg config
+		if err := json.Unmarshal(req.Params, &cfg); err != nil {
+			replyErr(req.ID, "invalid config")
+			return
+		}
+		if err := validateConfig(cfg); err != nil {
+			replyErr(req.ID, err.Error())
+			return
+		}
+		if err := saveConfig(&cfg); err != nil {
+			replyErr(req.ID, err.Error())
+			return
+		}
+		reply(req.ID, cfg)
+	case "ext.throttle.sync":
+		res, err := syncProfiles()
+		if err != nil {
+			replyErr(req.ID, err.Error())
+			return
+		}
+		reply(req.ID, res)
+	case "ext.throttle.apply":
+		var p struct {
+			Name   string   `json:"name"`
+			Hashes []string `json:"hashes"`
+		}
+		if err := json.Unmarshal(req.Params, &p); err != nil {
+			replyErr(req.ID, "invalid params")
+			return
+		}
+		res, err := applyProfile(p.Name, p.Hashes)
+		if err != nil {
+			replyErr(req.ID, err.Error())
+			return
+		}
+		reply(req.ID, res)
+	case "ext.throttle.global.get":
+		raw, err := hostCall("fleet.throttle.get", map[string]any{})
+		if err != nil {
+			replyErr(req.ID, err.Error())
+			return
+		}
+		reply(req.ID, json.RawMessage(raw))
+	case "ext.throttle.global.set":
+		var p struct {
+			DownRate int64 `json:"downRate"`
+			UpRate   int64 `json:"upRate"`
+		}
+		if err := json.Unmarshal(req.Params, &p); err != nil {
+			replyErr(req.ID, "invalid params")
+			return
+		}
+		raw, err := hostCall("fleet.throttle.set", map[string]any{"downRate": p.DownRate, "upRate": p.UpRate})
+		if err != nil {
+			replyErr(req.ID, err.Error())
+			return
+		}
+		reply(req.ID, json.RawMessage(raw))
+	default:
+		replyErr(req.ID, fmt.Sprintf("method not found: %s", req.Method))
 	}
 }
 
@@ -314,11 +321,18 @@ func hostCall(method string, params any) (json.RawMessage, error) {
 	fmt.Fprintf(os.Stdout, "%s\n", b)
 	outMu.Unlock()
 
-	reply := <-ch
-	if reply.err != "" {
-		return nil, fmt.Errorf("%s", reply.err)
+	select {
+	case reply := <-ch:
+		if reply.err != "" {
+			return nil, fmt.Errorf("%s", reply.err)
+		}
+		return reply.result, nil
+	case <-time.After(30 * time.Second):
+		mu.Lock()
+		delete(pending, id)
+		mu.Unlock()
+		return nil, fmt.Errorf("host call timeout")
 	}
-	return reply.result, nil
 }
 
 func reply(id any, result any) {
