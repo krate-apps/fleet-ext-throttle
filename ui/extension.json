@@ -1,86 +1,86 @@
 {
-  "schema": 1,
+  "schema": 2,
   "extensionId": "org.fleet.throttle",
   "pages": [
     {
       "id": "profiles",
-      "title": "Throttle Profiles",
+      "title": "pages.profiles.title",
       "route": "/ext/org.fleet.throttle/profiles"
     }
   ],
   "actions": [
     {
       "id": "sync-profiles",
-      "label": "Sync profiles to rTorrent",
+      "label": "actions.sync-profiles.label",
       "target": "global",
       "primary": true
     },
     {
       "id": "apply-selected",
-      "label": "Apply profile to selection",
+      "label": "actions.apply-selected.label",
       "target": "selection"
     }
   ],
   "panels": [
     {
       "id": "throttle-settings",
-      "title": "Throttle",
+      "title": "panels.throttle-settings.title",
       "placement": "settings"
     }
   ],
   "forms": [
     {
       "id": "throttle-profile",
-      "title": "Throttle profile",
+      "title": "forms.throttle-profile.title",
       "fields": [
         {
           "name": "name",
-          "label": "rTorrent throttle name (e.g. thr_up128)",
+          "label": "forms.throttle-profile.fields.name.label",
           "kind": "text",
           "required": true,
-          "placeholder": "account-name"
+          "placeholder": "forms.throttle-profile.fields.name.placeholder"
         },
         {
           "name": "label",
-          "label": "Display label",
+          "label": "forms.throttle-profile.fields.label.label",
           "kind": "text",
-          "placeholder": "movies"
+          "placeholder": "forms.throttle-profile.fields.label.placeholder"
         },
         {
           "name": "upRate",
-          "label": "Upload limit bytes/sec (0=unlimited)",
+          "label": "forms.throttle-profile.fields.upRate.label",
           "kind": "number",
           "required": true,
           "advanced": true
         },
         {
           "name": "downRate",
-          "label": "Download limit bytes/sec (0=unlimited)",
+          "label": "forms.throttle-profile.fields.downRate.label",
           "kind": "number",
           "required": true,
           "advanced": true
         }
       ],
-      "description": "Adjust Throttle profile — essentials first, extras under More options."
+      "description": "forms.throttle-profile.description"
     },
     {
       "id": "throttle-apply",
-      "title": "Apply profile",
+      "title": "forms.throttle-apply.title",
       "fields": [
         {
           "name": "name",
-          "label": "Throttle name (empty clears)",
+          "label": "forms.throttle-apply.fields.name.label",
           "kind": "text",
-          "placeholder": "account-name"
+          "placeholder": "forms.throttle-apply.fields.name.placeholder"
         },
         {
           "name": "hashes",
-          "label": "Comma-separated torrent hashes",
+          "label": "forms.throttle-apply.fields.hashes.label",
           "kind": "text",
           "required": true
         }
       ],
-      "description": "Adjust Apply profile — essentials first, extras under More options."
+      "description": "forms.throttle-apply.description"
     }
   ]
 }

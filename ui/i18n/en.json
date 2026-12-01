@@ -1,0 +1,19 @@
+{
+  "actions.apply-selected.label": "Apply profile to selection",
+  "actions.sync-profiles.label": "Sync profiles to rTorrent",
+  "forms.throttle-apply.description": "Adjust Apply profile — essentials first, extras under More options.",
+  "forms.throttle-apply.fields.hashes.label": "Comma-separated torrent hashes",
+  "forms.throttle-apply.fields.name.label": "Throttle name (empty clears)",
+  "forms.throttle-apply.fields.name.placeholder": "account-name",
+  "forms.throttle-apply.title": "Apply profile",
+  "forms.throttle-profile.description": "Adjust Throttle profile — essentials first, extras under More options.",
+  "forms.throttle-profile.fields.downRate.label": "Download limit bytes/sec (0=unlimited)",
+  "forms.throttle-profile.fields.label.label": "Display label",
+  "forms.throttle-profile.fields.label.placeholder": "movies",
+  "forms.throttle-profile.fields.name.label": "rTorrent throttle name (e.g. thr_up128)",
+  "forms.throttle-profile.fields.name.placeholder": "account-name",
+  "forms.throttle-profile.fields.upRate.label": "Upload limit bytes/sec (0=unlimited)",
+  "forms.throttle-profile.title": "Throttle profile",
+  "pages.profiles.title": "Throttle Profiles",
+  "panels.throttle-settings.title": "Throttle"
+}
